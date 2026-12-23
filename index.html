@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entscheidungs-Glücksrad – Wer entscheidet heute?</title>
+  <meta name="description" content="Das interaktive Entscheidungs-Glücksrad für Freunde und Familie – mit Soundeffekten und eigenen Optionen." />
+  <style>
+    :root {
+      --primary: #7c3aed;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; padding: 18px; }
+    .container { max-width: 860px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 22px; }
+    h1 { font-size: 1.9rem; margin: 0 0 6px; background: linear-gradient(90deg, #a78bfa, #f472b6, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    header p { color: var(--muted); margin: 0; font-size: 1rem; }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 22px; align-items: start; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .wheel-wrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto 18px; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; }
+    canvas { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 25px rgba(124, 58, 237, 0.45); }
+    .pointer {
+      position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+      width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent;
+      border-top: 28px solid #fbbf24; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); z-index: 10;
+    }
+    .center-dot {
+      position: absolute; width: 44px; height: 44px; background: #0f172a; border: 4px solid #fbbf24;
+      border-radius: 50%; z-index: 5; box-shadow: 0 0 10px rgba(0,0,0,0.6);
+    }
+    .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 1.05rem; font-weight: 800; cursor: pointer; text-align: center; text-decoration: none; transition: 0.2s; }
+    .btn-spin { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: white; font-size: 1.2rem; letter-spacing: 0.5px; box-shadow: 0 6px 20px rgba(236, 72, 153, 0.4); }
+    .btn-spin:hover { transform: translateY(-2px); }
+    .btn-spin:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .preset-btn { background: #334155; color: #e2e8f0; border: 1px solid #475569; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .preset-btn:hover { background: var(--primary); border-color: var(--primary); }
+    textarea {
+      width: 100%; height: 170px; background: #0f172a; color: #f8fafc; border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; font-size: 1rem; resize: vertical; margin-bottom: 12px;
+    }
+    .winner-banner {
+      display: none; background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a;
+      border-radius: 14px; padding: 16px; text-align: center; margin-top: 16px; animation: pop 0.35s ease;
+    }
+    .winner-banner h2 { margin: 0; font-size: 1.4rem; }
+    .winner-banner p { margin: 4px 0 0; font-weight: 700; font-size: 0.9rem; }
+    @keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .btn-coffee { background: #334155; color: #fbbf24; border: 1px solid #475569; margin-top: 14px; font-size: 0.95rem; }
+    footer { text-align: center; margin-top: 26px; font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎡 Entscheidungs-Glücksrad</h1>
+      <p>Kein Streit mehr – lass das Rad entscheiden!</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <canvas id="wheelCanvas" width="500" height="500"></canvas>
+          <div class="center-dot"></div>
+        </div>
+        <button class="btn btn-spin" id="spinBtn" onclick="spinWheel()">🎲 JETZT DREHEN!</button>
+        <div class="winner-banner" id="winnerBox">
+          <p>🎉 DIE ENTSCHEIDUNG STEHT FEST:</p>
+          <h2 id="winnerText">-</h2>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Schnell-Vorlagen wählen:</h3>
+        <div class="presets">
+          <button class="preset-btn" onclick="setPreset('essen')">🍕 Was essen wir?</button>
+          <button class="preset-btn" onclick="setPreset('haushalt')">🧹 Wer macht Haushalt?</button>
+          <button class="preset-btn" onclick="setPreset('film')">🎬 Filmabend</button>
+          <button class="preset-btn" onclick="setPreset('pflicht')">😂 Wahrheit/Pflicht</button>
+        </div>
+
+        <label style="display:block; font-weight:600; margin-bottom:6px; font-size:0.9rem;">Eigene Optionen (eine pro Zeile):</label>
+        <textarea id="optionsInput" oninput="updateWheel()">Pizza bestellen
+Burger machen
+Döner holen
+Pasta kochen
+Sushi
+Pfannkuchen</textarea>
+
+        <a class="btn btn-coffee" href="https://buymeacoffee.com" target="_blank" rel="noopener">☕ Hat dir das Glücksrad gefallen? Unterstütze das Projekt!</a>
+      </div>
+    </div>
+
+    <footer>
+      Entwickelt von diecksleo-design • Kostenlos & direkt im Browser
+    </footer>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('wheelCanvas');
+    const ctx = canvas.getContext('2d');
+    const colors = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6', '#f97316'];
+    let options = [];
+    let currentAngle = 0;
+    let isSpinning = false;
+    let audioCtx = null;
+
+    const presets = {
+      essen: "Pizza bestellen\nBurger machen\nDöner holen\nPasta kochen\nSushi\nPfannkuchen",
+      haushalt: "Spülmaschine ausräumen\nMüll rausbringen\nStaubsaugen\nKüche aufräumen\nFrei! (Glück gehabt)\nEinkaufen gehen",
+      film: "Action-Kracher\nKomödie\nHorrorfilm\nSci-Fi / Fantasy\nThriller\nZeichentrick / Anime",
+      pflicht: "10 Liegestütze\nWitz erzählen\nEin Glas Wasser exen\nKompliment an alle\n5 Sek. komisch tanzen\nNoch einmal drehen!"
+    };
+
+    function playTick() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.04);
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.04);
+      } catch (e) {}
+    }
+
+    function playWin() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.09);
+          gain.gain.setValueAtTime(0.15, audioCtx.currentTime + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.09 + 0.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(audioCtx.currentTime + i * 0.09);
+          osc.stop(audioCtx.currentTime + i * 0.09 + 0.3);
+        });
+      } catch (e) {}
+    }
+
+    function setPreset(key) {
+      document.getElementById('optionsInput').value = presets[key];
+      updateWheel();
+    }
+
+    function updateWheel() {
+      const raw = document.getElementById('optionsInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+      options = raw.length >= 2 ? raw : ['Option 1', 'Option 2'];
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = cx - 8;
+      const arc = (2 * Math.PI) / options.length;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      options.forEach((opt, i) => {
+        const angle = currentAngle + i * arc;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, angle, angle + arc);
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle + arc / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 21px -apple-system, sans-serif';
+        const label = opt.length > 18 ? opt.substring(0, 16) + '…' : opt;
+        ctx.fillText(label, radius - 22, 7);
+        ctx.restore();
+      });
+    }
+
+    function spinWheel() {
+      if (isSpinning) return;
+      isSpinning = true;
+      document.getElementById('spinBtn').disabled = true;
+      document.getElementById('winnerBox').style.display = 'none';
+
+      const spinDuration = 4200;
+      const extraSpins = (5 + Math.random() * 5) * 2 * Math.PI;
+      const startAngle = currentAngle;
+      const targetAngle = startAngle + extraSpins;
+      const startTime = performance.now();
+      const arc = (2 * Math.PI) / options.length;
+      let lastSector = Math.floor(((currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / arc);
+
+Verwende Code mit Vorsicht.
+function animate(now) {
+const elapsed = now - startTime;
+const progress = Math.min(elapsed / spinDuration, 1);
+const easeOut = 1 - Math.pow(1 - progress, 4);
+currentAngle = startAngle + (targetAngle - startAngle) * easeOut;
+const norm = ((currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+const currentSector = Math.floor(norm / arc);
+if (currentSector !== lastSector) {
+playTick();
+lastSector = currentSector;
+}
+drawWheel();
+if (progress < 1) {
+requestAnimationFrame(animate);
+} else {
+isSpinning = false;
+document.getElementById('spinBtn').disabled = false;
+const pointerAngle = (1.5 * Math.PI - norm + 2 * Math.PI) % (2 * Math.PI);
+const winningIndex = Math.floor(pointerAngle / arc) % options.length;
+document.getElementById('winnerText').textContent = options[winningIndex];
+document.getElementById('winnerBox').style.display = 'block';
+playWin();
+}
+}
+requestAnimationFrame(animate);
+}
+updateWheel();
+
+
